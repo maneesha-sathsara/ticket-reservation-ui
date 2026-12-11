@@ -2,7 +2,8 @@ package com.example.ticketreservation.controller;
 
 import com.example.ticketreservation.dto.StatsResponse;
 import com.example.ticketreservation.dto.UserResponse;
-
+import com.example.ticketreservation.dto.UserUpdateRequest;
+import org.springframework.security.core.Authentication;
 import com.example.ticketreservation.service.AdminService;
 import com.example.ticketreservation.service.AuthService;
 
@@ -44,5 +45,24 @@ public class AdminController {
         return ResponseEntity.ok(
                 adminService.getStatistics()
         );
+    }
+
+    @PutMapping("/users/{id}")
+    
+    @PreAuthorize("hasRole('ADMIN')")
+    public UserResponse updateUser(@PathVariable String id, @RequestBody UserUpdateRequest request) {
+    
+        return authService.updateUser(id, request);
+}
+
+
+    @DeleteMapping("/users/{id}")
+    
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteUser(@PathVariable String id, Authentication authentication) {
+    authService.deleteUser(id, authentication.getName());
+    
+        return ResponseEntity.noContent().build();
+    
     }
 }

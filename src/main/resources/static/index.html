@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TicketHub — Event Ticketing System</title>
+  <link rel="stylesheet" href="/assets/styles.css" />
+</head>
+<body>
+  <!-- Top Navbar -->
+  <header class="navbar">
+    <div class="nav-left">
+      <span class="logo-badge">🎟️</span>
+      <span class="brand-title">TicketHub</span>
+    </div>
+    <div class="nav-right">
+      <button id="themeToggle" class="btn-icon" title="Toggle Dark Mode">🌓</button>
+      <span id="userBadge" class="user-pill hidden"></span>
+      <button id="logoutBtn" class="btn-outline-light hidden">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Toast / Alert Banner -->
+    <div id="alertBox" class="alert hidden"></div>
+
+    <!-- AUTH VIEW (Login / Register) -->
+    <section id="authSection" class="auth-wrapper">
+      <div class="card auth-card">
+        <div class="auth-tabs">
+          <button id="showLoginTab" class="tab-btn active">Login</button>
+          <button id="showRegisterTab" class="tab-btn">Register</button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="form-stack">
+          <h2>Sign in to TicketHub</h2>
+          <p class="muted">Tap a demo account to auto-fill:</p>
+          <div class="demo-row">
+            <button type="button" class="chip-btn" data-user="admin" data-pass="admin123">Admin</button>
+            <button type="button" class="chip-btn" data-user="organizer" data-pass="organizer123">Organizer</button>
+            <button type="button" class="chip-btn" data-user="customer" data-pass="customer123">Customer</button>
+          </div>
+          <label>Username
+            <input type="text" id="loginUsername" required placeholder="e.g. PS/2022/001" />
+          </label>
+          <label>Password
+            <input type="password" id="loginPassword" required placeholder="••••••••" />
+          </label>
+          <button type="submit" class="btn-primary">Login</button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="form-stack hidden">
+          <h2>Create Customer Account</h2>
+          <label>Full Name
+            <input type="text" id="regFullName" required placeholder="Your Full Name" />
+          </label>
+          <label>Username (Student ID)
+            <input type="text" id="regUsername" required placeholder="XX/2022/XXX" />
+          </label>
+          <label>Password
+            <input type="password" id="regPassword" required placeholder="XX/2022/XXX" />
+          </label>
+          <button type="submit" class="btn-primary">Register</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- APP VIEW (Logged In) -->
+    <section id="appSection" class="hidden">
+      <!-- Navigation Pills -->
+      <nav class="pill-nav">
+        <button class="pill-tab active" data-view="eventsView">🎟️ Events</button>
+        <button class="pill-tab" data-view="reservationsView">📋 Reservations</button>
+        <button class="pill-tab" data-view="jwtView">🔑 JWT</button>
+        <button class="pill-tab admin-only hidden" data-view="usersView">👥 Users</button>
+        <button class="pill-tab admin-only hidden" data-view="statsView">📊 Statistics</button>
+      </nav>
+
+      <!-- 1. EVENTS VIEW -->
+      <div id="eventsView" class="view-panel">
+        <div class="toolbar">
+          <input type="text" id="searchInput" placeholder="Search events..." />
+          <button id="searchBtn" class="btn-secondary">Search</button>
+          <button id="openCreateEventBtn" class="btn-primary staff-only hidden">+ New event</button>
+        </div>
+
+        <!-- Create / Edit Event Modal Card -->
+        <div id="eventFormCard" class="card modal-card hidden">
+          <h3 id="eventFormTitle">Create Event</h3>
+          <form id="eventForm" class="grid-form">
+            <input type="hidden" id="editEventId" />
+            <label>Event Name <input type="text" id="evName" required /></label>
+            <label>Venue <input type="text" id="evVenue" required /></label>
+            <label>Date & Time <input type="datetime-local" id="evDate" required /></label>
+            <label>Total Seats <input type="number" id="evSeats" min="1" required /></label>
+            <label>Ticket Price (Rs.) <input type="number" id="evPrice" min="0" step="0.01" required /></label>
+            <label class="full-col">Description <input type="text" id="evDesc" required /></label>
+            <div class="form-actions full-col">
+              <button type="submit" class="btn-primary">Save Event</button>
+              <button type="button" id="cancelEventFormBtn" class="btn-secondary">Cancel</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="eventsGrid" class="cards-grid"></div>
+      </div>
+
+      <!-- 2. RESERVATIONS VIEW -->
+      <div id="reservationsView" class="view-panel hidden">
+        <h3>Reservations</h3>
+        <div id="reservationsList" class="cards-grid"></div>
+      </div>
+
+      <!-- 3. JWT INSPECTOR VIEW -->
+      <div id="jwtView" class="view-panel hidden">
+        <div class="card">
+          <h3>JWT Inspector & Tamper Test</h3>
+          <p class="muted">Inspect your active Bearer token or modify a character below to see why the server rejects tampered signatures with <code>401 Unauthorized</code>.</p>
+          <label>Active / Editable JWT Token
+            <textarea id="jwtRawBox" rows="4"></textarea>
+          </label>
+          <div class="form-actions">
+            <button id="testJwtBtn" class="btn-primary">Test Token against /api/events</button>
+            <button id="resetJwtBtn" class="btn-secondary">Reset Original Token</button>
+          </div>
+          <div id="jwtTestResult" class="alert hidden"></div>
+          <div class="jwt-decoded-grid">
+            <div>
+              <h4>Decoded Header</h4>
+              <pre id="jwtHeaderPre"></pre>
+            </div>
+            <div>
+              <h4>Decoded Payload</h4>
+              <pre id="jwtPayloadPre"></pre>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 4. ADMIN USERS VIEW -->
+      <div id="usersView" class="view-panel hidden">
+        <h3>Manage Users</h3>
+        <div id="editUserCard" class="card modal-card hidden">
+          <h3>Edit User</h3>
+          <form id="editUserForm" class="grid-form">
+            <input type="hidden" id="editUserId" />
+            <label>Full Name <input type="text" id="editUserFullName" required /></label>
+            <label>Role
+              <select id="editUserRole">
+                <option value="CUSTOMER">CUSTOMER</option>
+                <option value="ORGANIZER">ORGANIZER</option>
+                <option value="ADMIN">ADMIN</option>
+              </select>
+            </label>
+            <label class="full-col">New Password (leave blank to keep current)
+              <input type="password" id="editUserPassword" />
+            </label>
+            <div class="form-actions full-col">
+              <button type="submit" class="btn-primary">Update User</button>
+              <button type="button" id="cancelUserEditBtn" class="btn-secondary">Cancel</button>
+            </div>
+          </form>
+        </div>
+        <div id="usersList" class="cards-grid"></div>
+      </div>
+
+      <!-- 5. ADMIN STATISTICS VIEW -->
+      <div id="statsView" class="view-panel hidden">
+        <h3>System Statistics</h3>
+        <div id="statsGrid" class="stats-grid"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>

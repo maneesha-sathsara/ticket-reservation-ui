@@ -3,17 +3,15 @@ package com.example.ticketreservation.service;
 import com.example.ticketreservation.dto.*;
 import com.example.ticketreservation.exception.ApiException;
 import com.example.ticketreservation.model.AppUser;
+import com.example.ticketreservation.model.ReservationStatus;
 import com.example.ticketreservation.model.Role;
+import com.example.ticketreservation.repository.ReservationRepository;
 import com.example.ticketreservation.repository.UserRepository;
 import com.example.ticketreservation.security.JwtService;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.User;
-
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -23,20 +21,54 @@ import java.util.List;
 public class AuthService {
 
     private final UserRepository userRepository;
+    private final ReservationRepository reservationRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JwtService jwtService;
 
     public AuthService(
             UserRepository userRepository,
+            ReservationRepository reservationRepository,
             PasswordEncoder passwordEncoder,
             AuthenticationManager authenticationManager,
             JwtService jwtService) {
 
         this.userRepository = userRepository;
+        this.reservationRepository = reservationRepository;
         this.passwordEncoder = passwordEncoder;
         this.authenticationManager = authenticationManager;
         this.jwtService = jwtService;
+    }
+
+    public UserResponse updateUser(String id, UserUpdateRequest req) {
+        AppUser user = userRepository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("User not found"));
+
+        if (req.fullName() != null && !req.fullName().isBlank()) {
+            user.setFullName(req.fullName().trim());
+        }
+        if (req.role() != null) {
+            user.setRole(req.role());
+        }
+        if (req.password() != null && !req.password().isBlank()) {
+            user.setPassword(passwordEncoder.encode(req.password()));
+        }
+
+        AppUser saved = userRepository.save(user);
+        return toUserResponse(saved);
+    }
+
+    public void deleteUser(String id, String currentAdminUsername) {
+        AppUser user = userRepository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("User not found"));
+
+        if (user.getUsername().equals(currentAdminUsername)) {
+            throw ApiException.conflict("You cannot delete your own admin account");
+        }
+        if (reservationRepository.existsByCustomerUsernameAndStatus(user.getUsername(), ReservationStatus.CONFIRMED)) {
+            throw ApiException.conflict("Cannot delete user with active confirmed reservations");
+        }
+        userRepository.delete(user);
     }
 
     public UserResponse register(

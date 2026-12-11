@@ -3,7 +3,7 @@ package com.example.ticketreservation.controller;
 import com.example.ticketreservation.dto.ReservationRequest;
 import com.example.ticketreservation.dto.ReservationResponse;
 import com.example.ticketreservation.service.ReservationService;
-
+import com.example.ticketreservation.dto.ReservationUpdateRequest;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -91,4 +91,15 @@ public class ReservationController {
 
         return ResponseEntity.noContent().build();
     }
+
+   @PutMapping("/{id}")
+   @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN')")
+   public ReservationResponse updateReservation(@PathVariable String id,
+                                               @Valid @RequestBody ReservationUpdateRequest request,
+                                               Authentication authentication) {
+                                            boolean isAdmin = authentication.getAuthorities().stream()
+            .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN"));
+            return reservationService.update(id, request.seats(), authentication.getName(), isAdmin);
+      
+        }
 }

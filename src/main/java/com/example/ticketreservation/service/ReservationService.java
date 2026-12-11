@@ -87,6 +87,67 @@ public class ReservationService {
         }
     }
 
+    public ReservationResponse update(
+            String reservationId,
+            int newSeats,
+            String username,
+            boolean isAdmin) {
+
+        Reservation reservation = reservationRepository
+                .findById(reservationId)
+                .orElseThrow(() ->
+                        ApiException.notFound("Reservation not found")
+                );
+
+        if (!isAdmin &&
+                !reservation.getCustomerUsername().equals(username)) {
+
+            throw ApiException.forbidden(
+                    "You cannot update another customer's reservation"
+            );
+        }
+
+        if (reservation.getStatus() != ReservationStatus.CONFIRMED) {
+            throw ApiException.conflict(
+                    "Only confirmed reservations can be updated"
+            );
+        }
+
+        Event event = eventService.findEvent(reservation.getEventId());
+
+        int oldSeats = reservation.getSeats();
+        int diff = newSeats - oldSeats;
+
+        if (diff == 0) {
+            return toResponse(reservation, event.getName());
+        }
+
+        if (diff > 0) {
+            eventService.reserveSeats(event.getId(), diff);
+        } else {
+            eventService.releaseSeats(event.getId(), -diff);
+        }
+
+        try {
+            BigDecimal newAmount = event.getTicketPrice()
+                    .multiply(BigDecimal.valueOf(newSeats));
+
+            reservation.setSeats(newSeats);
+            reservation.setAmount(newAmount);
+
+            Reservation saved = reservationRepository.save(reservation);
+            return toResponse(saved, event.getName());
+
+        } catch (RuntimeException ex) {
+            if (diff > 0) {
+                eventService.releaseSeats(event.getId(), diff);
+            } else {
+                eventService.reserveSeats(event.getId(), -diff);
+            }
+            throw ex;
+        }
+    }
+
     public List<ReservationResponse> getMyReservations(
             String username) {
 

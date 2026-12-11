@@ -24,4 +24,7 @@ public interface ReservationRepository
 
     // Count reservations made by a customer
     long countByCustomerUsername(String customerUsername);
+
+    // Check whether a customer has active reservations before deleting user
+    boolean existsByCustomerUsernameAndStatus(String customerUsername, ReservationStatus status);
 }
